@@ -118,31 +118,9 @@ project2-llm/
 - **Web Framework**: FastAPI with CORS support
 - **Visualization**: Vega-Lite grammar
 
-## Troubleshooting
-
-**Error: "No module named 'langchain'"**
-- Solution: `pip install -r requirements.txt`
-
-**Error: "Anthropic API key not found"**
-- Solution: Set `ANTHROPIC_API_KEY` environment variable
-
-**Error: "RateLimitError"**
-- Solution: Rate limit reached - wait and retry
-
-**Agent provides incorrect answers**
-- Solution: LLM responses vary - rephrase query for better results
-
 ## API Endpoints
 
 - `GET /` - Web interface
 - `POST /chat` - Chat message processing
   - Request: `{"message": "your query"}`
   - Response: `{"response": "text", "vega_spec": {...}}`
-
-## Integration Options
-
-Can be extended to use:
-- Other LLM providers (OpenAI, local models)
-- Custom data sources
-- Additional visualization types
-- Multi-agent workflows (LangGraph)

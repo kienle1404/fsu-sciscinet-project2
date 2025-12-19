@@ -32,7 +32,7 @@ app.add_middleware(
 print("Initializing LLM agent...")
 try:
     agent = create_agent()
-    print("✓ Agent ready!")
+    print("Agent ready!")
 except Exception as e:
     print(f"Error creating agent: {e}")
     print("Make sure ANTHROPIC_API_KEY is set!")
@@ -184,7 +184,7 @@ async def home():
         </style>
     </head>
     <body>
-        <h1>🤖 FSU CS Research Chatbot</h1>
+        <h1>FSU CS Research Chatbot</h1>
         <p style="text-align: center; color: #666;">
             Ask questions about FSU Computer Science research papers and get AI-powered insights
         </p>
@@ -192,13 +192,13 @@ async def home():
         <div class="sample-queries">
             <strong>Sample Questions (click to try):</strong><br>
             <span class="sample-query" onclick="askQuestion('Show me the number of papers by year')">
-                📊 Papers by year
+                Papers by year
             </span>
             <span class="sample-query" onclick="askQuestion('Show me papers by research field')">
-                🔬 Papers by field
+                Papers by field
             </span>
             <span class="sample-query" onclick="askQuestion('What are the citation statistics?')">
-                📈 Citation stats
+                Citation stats
             </span>
         </div>
 
