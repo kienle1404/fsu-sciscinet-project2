@@ -5,21 +5,21 @@ A LangChain-based agent system for analyzing academic research data.
 
 Features:
 1. Custom tools for data analysis using @tool decorator
-2. Integration with OpenAI GPT for natural language understanding
+2. Integration with Anthropic Claude for natural language understanding
 3. Automatic Vega-Lite visualization generation
-4. Function calling for structured data retrieval
+4. Structured chat for tool calling
 """
 
-from langchain.agents import initialize_agent, AgentType
-from langchain.tools import tool
-from langchain_openai import ChatOpenAI
-# Alternative: from langchain_anthropic import ChatAnthropic
+from langchain.agents import AgentExecutor, create_react_agent
+from langchain.tools import Tool
+from langchain_anthropic import ChatAnthropic
+from langchain import hub
 import json
 from typing import List, Dict
 from collections import defaultdict
 
 # Load the paper data from Project 1
-with open('../project1-backend/fsu_cs_papers.json', 'r') as f:
+with open('../project1/backend/fsu_cs_papers.json', 'r', encoding='utf-8') as f:
     papers = json.load(f)
 
 print(f"Loaded {len(papers)} papers for analysis")
@@ -28,14 +28,8 @@ print(f"Loaded {len(papers)} papers for analysis")
 # ========== DEFINE TOOLS ==========
 # Tools are Python functions that the LLM can call
 
-@tool
-def count_papers_by_year() -> str:
-    """
-    Count how many papers were published in each year.
-    Use this when the user asks about publication trends over time.
-
-    Returns: JSON string of {year: count} data
-    """
+def _count_papers_by_year(query: str) -> str:
+    """Count papers by publication year"""
     year_counts = defaultdict(int)
     for paper in papers:
         year = paper["publication_year"]
@@ -47,16 +41,9 @@ def count_papers_by_year() -> str:
     return json.dumps(result, indent=2)
 
 
-@tool
-def count_papers_by_field() -> str:
-    """
-    Count papers by research field/concept.
-    Use this when the user asks about research areas or topics.
-
-    Returns: JSON string of {field: count} data (top 10 fields)
-    """
+def _count_papers_by_field(query: str) -> str:
+    """Count papers by research field"""
     # Note: For demonstration, using representative field data
-    # Full implementation would extract concept data from OpenAlex API
     mock_fields = [
         {"field": "Machine Learning", "count": 45},
         {"field": "Computer Vision", "count": 38},
@@ -72,14 +59,8 @@ def count_papers_by_field() -> str:
     return json.dumps(mock_fields, indent=2)
 
 
-@tool
-def get_citation_stats() -> str:
-    """
-    Get statistical summary of citations across all papers.
-    Use this when the user asks about citation metrics.
-
-    Returns: JSON string with mean, median, max citations
-    """
+def _get_citation_stats(query: str) -> str:
+    """Get citation statistics"""
     citations = [p["cited_by_count"] for p in papers]
 
     if not citations:
@@ -99,24 +80,18 @@ def get_citation_stats() -> str:
     return json.dumps(stats, indent=2)
 
 
-@tool
-def generate_vega_bar_chart(data_json: str, x_field: str, y_field: str, title: str) -> str:
-    """
-    Generate a Vega-Lite bar chart specification.
-    Use this to create visualizations from data.
-
-    Args:
-        data_json: JSON string of the data
-        x_field: Name of field for x-axis
-        y_field: Name of field for y-axis
-        title: Chart title
-
-    Returns: Vega-Lite JSON specification as string
-    """
+def _generate_vega_bar_chart(params: str) -> str:
+    """Generate Vega-Lite bar chart"""
     try:
+        params_dict = json.loads(params)
+        data_json = params_dict.get("data_json", "[]")
+        x_field = params_dict.get("x_field", "x")
+        y_field = params_dict.get("y_field", "y")
+        title = params_dict.get("title", "Chart")
+
         data = json.loads(data_json)
-    except:
-        data = []
+    except Exception as e:
+        return json.dumps({"error": f"Failed to parse parameters: {str(e)}"})
 
     spec = {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -153,35 +128,80 @@ def create_agent():
     """
     Create a LangChain agent with our tools.
 
-    This uses OpenAI GPT (you'll need an API key).
-    Alternative: Use ChatAnthropic for Claude instead.
+    This uses Anthropic's Claude (you'll need an API key).
     """
 
     # Initialize the LLM
-    # Make sure you have OPENAI_API_KEY environment variable set
-    llm = ChatOpenAI(
-        model="gpt-3.5-turbo",  # Cheaper and faster than GPT-4
-        temperature=0  # Deterministic responses
+    llm = ChatAnthropic(
+        model="claude-3-5-sonnet-20241022",
+        temperature=0
     )
 
-    # List of tools the agent can use
+    # Create Tool instances with clear descriptions
     tools = [
-        count_papers_by_year,
-        count_papers_by_field,
-        get_citation_stats,
-        generate_vega_bar_chart
+        Tool(
+            name="count_papers_by_year",
+            func=_count_papers_by_year,
+            description="Useful for when you need to count how many papers were published in each year. Input should be empty string."
+        ),
+        Tool(
+            name="count_papers_by_field",
+            func=_count_papers_by_field,
+            description="Useful for when you need to count papers by research field. Input should be empty string."
+        ),
+        Tool(
+            name="get_citation_stats",
+            func=_get_citation_stats,
+            description="Useful for when you need citation statistics. Input should be empty string."
+        ),
+        Tool(
+            name="generate_vega_bar_chart",
+            func=_generate_vega_bar_chart,
+            description='Useful for creating visualizations. Input must be a JSON string with data_json, x_field, y_field, and title keys.'
+        )
     ]
 
-    # Create the agent
-    agent = initialize_agent(
+    # Try to get prompt from hub, fallback to simple prompt
+    try:
+        prompt = hub.pull("hwchase17/react")
+    except:
+        # Fallback: create a simple ReAct prompt
+        from langchain.prompts import PromptTemplate
+        template = """Answer the following questions as best you can. You have access to the following tools:
+
+{tools}
+
+Use the following format:
+
+Question: the input question you must answer
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: the input to the action
+Observation: the result of the action
+... (this Thought/Action/Action Input/Observation can repeat N times)
+Thought: I now know the final answer
+Final Answer: the final answer to the original input question
+
+Begin!
+
+Question: {input}
+Thought:{agent_scratchpad}"""
+
+        prompt = PromptTemplate.from_template(template)
+
+    # Create the ReAct agent
+    agent = create_react_agent(llm, tools, prompt)
+
+    # Create executor
+    agent_executor = AgentExecutor(
+        agent=agent,
         tools=tools,
-        llm=llm,
-        agent=AgentType.OPENAI_FUNCTIONS,  # Uses function calling
-        verbose=True,  # Prints what the agent is thinking
-        handle_parsing_errors=True  # Gracefully handle errors
+        verbose=True,
+        handle_parsing_errors=True,
+        max_iterations=5
     )
 
-    return agent
+    return agent_executor
 
 
 def query_agent(agent, question: str) -> Dict:
@@ -196,8 +216,13 @@ def query_agent(agent, question: str) -> Dict:
         Dictionary with response text and optional Vega spec
     """
     try:
-        # Run the agent
-        response = agent.run(question)
+        # Run the agent (use invoke for newer LangChain or run for older)
+        try:
+            result = agent.invoke({"input": question})
+            response = result["output"]
+        except AttributeError:
+            # Fallback for older LangChain versions
+            response = agent.run(question)
 
         # Check if response contains Vega-Lite spec
         vega_spec = None
@@ -231,9 +256,9 @@ if __name__ == "__main__":
     import os
 
     # Check for API key
-    if not os.getenv("OPENAI_API_KEY"):
-        print("Error: Please set OPENAI_API_KEY environment variable")
-        print("Get your key from: https://platform.openai.com/api-keys")
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        print("Error: Please set ANTHROPIC_API_KEY environment variable")
+        print("Get your key from: https://console.anthropic.com/settings/keys")
         exit(1)
 
     # Create the agent

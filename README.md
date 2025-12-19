@@ -18,20 +18,20 @@ This project provides an AI-powered interface for data analysis:
 pip install -r requirements.txt
 ```
 
-### 2. Set OpenAI API Key
+### 2. Set Anthropic API Key
 
 ```bash
 # Windows (Command Prompt)
-set OPENAI_API_KEY=sk-your-key-here
+set ANTHROPIC_API_KEY=sk-ant-your-key-here
 
 # Windows (PowerShell)
-$env:OPENAI_API_KEY="sk-your-key-here"
+$env:ANTHROPIC_API_KEY="sk-ant-your-key-here"
 
 # Mac/Linux
-export OPENAI_API_KEY=sk-your-key-here
+export ANTHROPIC_API_KEY=sk-ant-your-key-here
 ```
 
-Get your API key from: https://platform.openai.com/api-keys
+Get your API key from: https://console.anthropic.com/settings/keys
 
 ### 3. Test the Agent (Command Line)
 
@@ -61,11 +61,11 @@ def count_papers_by_year() -> str:
     # Data processing logic
     return json.dumps(result)
 
-# Agent initialization with OpenAI function calling
+# Agent initialization with Claude
 agent = initialize_agent(
     tools=[count_papers_by_year, count_papers_by_field, ...],
-    llm=ChatOpenAI(model="gpt-3.5-turbo"),
-    agent=AgentType.OPENAI_FUNCTIONS
+    llm=ChatAnthropic(model="claude-3-5-sonnet-20241022"),
+    agent=AgentType.STRUCTURED_CHAT_ZERO_SHOT_REACT_DESCRIPTION
 )
 
 # Query processing
@@ -113,8 +113,8 @@ project2-llm/
 
 ## Technical Details
 
-- **Agent Framework**: LangChain with OpenAI function calling
-- **LLM**: GPT-3.5-turbo (configurable)
+- **Agent Framework**: LangChain with structured chat
+- **LLM**: Claude 3.5 Sonnet (Anthropic)
 - **Web Framework**: FastAPI with CORS support
 - **Visualization**: Vega-Lite grammar
 
@@ -123,8 +123,8 @@ project2-llm/
 **Error: "No module named 'langchain'"**
 - Solution: `pip install -r requirements.txt`
 
-**Error: "OpenAI API key not found"**
-- Solution: Set `OPENAI_API_KEY` environment variable
+**Error: "Anthropic API key not found"**
+- Solution: Set `ANTHROPIC_API_KEY` environment variable
 
 **Error: "RateLimitError"**
 - Solution: Rate limit reached - wait and retry
@@ -142,7 +142,7 @@ project2-llm/
 ## Integration Options
 
 Can be extended to use:
-- Claude (Anthropic) via `ChatAnthropic`
+- Other LLM providers (OpenAI, local models)
 - Custom data sources
 - Additional visualization types
 - Multi-agent workflows (LangGraph)

@@ -35,7 +35,7 @@ try:
     print("✓ Agent ready!")
 except Exception as e:
     print(f"Error creating agent: {e}")
-    print("Make sure OPENAI_API_KEY is set!")
+    print("Make sure ANTHROPIC_API_KEY is set!")
     agent = None
 
 
@@ -298,7 +298,7 @@ async def chat(request: ChatRequest):
     """
     if not agent:
         return ChatResponse(
-            response="Sorry, the agent is not initialized. Please check your OpenAI API key.",
+            response="Sorry, the agent is not initialized. Please check your Anthropic API key.",
             vega_spec=None
         )
 
